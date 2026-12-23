@@ -32,6 +32,14 @@ class _FreezeMixin:
 
             plane_type, normal, plane_base, center_pos = self.get_plane()
             offset_val = self.offset_spin.value()
+            # Always boolean-mode (use_clip=False): the frozen fill/edges/hatch sit on a
+            # real cut solid (bg_shape below), never on the live GPU clip plane, whatever
+            # the live "Fast GPU clipping" checkbox happens to be at this moment. Computed
+            # here instead of reusing self.section_feat.Placement etc., which the update
+            # just above sets from the live clip state (see analyzer.py's _overlay_pose
+            # call) - correct for the temporary, still-visible objects it belongs to, wrong
+            # for these permanent copies of a solid that is always a real boolean cut.
+            frozen_pose = self._overlay_pose(normal, self.chk_mirror_bg.isChecked(), False)
 
             tilt = self._tilt_text()
             group_name = f"Frozen_Section_{plane_type}{tilt}_Offset_{offset_val:.1f}"
@@ -74,7 +82,7 @@ class _FreezeMixin:
             if self.section_feat.ViewObject.Visibility and self._has_shape(self.section_feat):
                 fill_copy = doc.addObject("Part::Feature", f"Section_Fill_{plane_type}")
                 fill_copy.Shape = self.section_feat.Shape
-                fill_copy.Placement = self.section_feat.Placement
+                fill_copy.Placement = frozen_pose
                 fill_copy.ViewObject.ShapeColor = self.section_feat.ViewObject.ShapeColor
                 fill_copy.ViewObject.DiffuseColor = self.section_feat.ViewObject.DiffuseColor
                 fill_copy.ViewObject.LineColor = self.section_feat.ViewObject.LineColor
@@ -87,7 +95,7 @@ class _FreezeMixin:
             if self.edge_feat.ViewObject.Visibility and self._has_shape(self.edge_feat):
                 edge_copy = doc.addObject("Part::Feature", f"Section_Edges_{plane_type}")
                 edge_copy.Shape = self.edge_feat.Shape
-                edge_copy.Placement = self.edge_feat.Placement
+                edge_copy.Placement = frozen_pose
                 edge_copy.ViewObject.LineColor = self.edge_feat.ViewObject.LineColor
                 edge_copy.ViewObject.LineWidth = self.edge_feat.ViewObject.LineWidth
                 edge_copy.ViewObject.DisplayMode = "Wireframe"
@@ -98,7 +106,7 @@ class _FreezeMixin:
             if self.hatch_feat.ViewObject.Visibility and self._has_shape(self.hatch_feat):
                 hatch_copy = doc.addObject("Part::Feature", f"Section_Hatch_{plane_type}")
                 hatch_copy.Shape = self.hatch_feat.Shape
-                hatch_copy.Placement = self.hatch_feat.Placement
+                hatch_copy.Placement = frozen_pose
                 hatch_copy.ViewObject.LineColor = self.hatch_feat.ViewObject.LineColor
                 hatch_copy.ViewObject.LineWidth = self.hatch_feat.ViewObject.LineWidth
                 hatch_copy.ViewObject.DisplayMode = "Wireframe"

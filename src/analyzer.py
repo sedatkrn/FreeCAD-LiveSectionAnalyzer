@@ -122,13 +122,24 @@ class LiveSectionAnalyzer(_SceneMixin, _PanelMixin, _GeometryMixin, _MeshSection
     # Main update
     # ------------------------------------------------------------------
     def _overlay_pose(self, normal, flip, use_clip):
-        """Offset of the in-plane overlays (see OVERLAY_OFFSET_REL)."""
+        """Offset of the in-plane overlays (see OVERLAY_OFFSET_REL).
+
+        Clip mode's kept (visible) side depends on CLIP_KEEP_NEGATIVE, matching set_clip().
+        Boolean mode's kept side does not: compute_cut_solid()'s cutter always removes
+        +normal when flip is False and -normal when flip is True, regardless of
+        CLIP_KEEP_NEGATIVE, so the overlay's "just in front of the cut face" offset must be
+        derived from flip alone - deriving it from the same CLIP_KEEP_NEGATIVE-dependent
+        `keep` as clip mode only happens to work for the default CLIP_KEEP_NEGATIVE=True;
+        with it False, the overlay would land back inside the solid.
+        """
         eps = max(self.x_len, self.y_len, self.z_len) * OVERLAY_OFFSET_REL
-        keep = App.Vector(normal)
-        if CLIP_KEEP_NEGATIVE != bool(flip):
-            keep = App.Vector(-keep.x, -keep.y, -keep.z)    # side that stays visible
-        # clip mode: just inside the kept half; boolean mode: just in front of the cut face
-        return App.Placement(keep * (eps if use_clip else -eps), App.Rotation())
+        if use_clip:
+            keep = App.Vector(normal)
+            if CLIP_KEEP_NEGATIVE != bool(flip):
+                keep = App.Vector(-keep.x, -keep.y, -keep.z)    # side that stays visible
+            return App.Placement(keep * eps, App.Rotation())
+        removed = App.Vector(-normal.x, -normal.y, -normal.z) if flip else App.Vector(normal)
+        return App.Placement(removed * eps, App.Rotation())
 
     def update_section(self, force_exact=False):
         if self._closed or not self.targets:
@@ -162,6 +173,13 @@ class LiveSectionAnalyzer(_SceneMixin, _PanelMixin, _GeometryMixin, _MeshSection
 
         plane_type, normal, plane_base, center_pos = self.get_plane()
         flip = self.chk_mirror_bg.isChecked()
+        # Always the live use_clip, force_exact included: these are the temporary,
+        # still-visible section_feat/edge_feat/hatch_feat objects, and while GPU clipping
+        # is on they render under that same clip plane, so they need the clip-mode pose
+        # regardless of which geometry pipeline (mesh or exact) built them. Freeze's own
+        # frozen copies get their placement from freeze_section() instead (see freeze.py),
+        # since those always need the boolean-mode pose for the real solid they sit on,
+        # independent of whatever the live view's clip state is at that moment.
         pose = self._overlay_pose(normal, flip, use_clip)
         # force_exact: Freeze needs the real OpenCascade geometry
         mesh_mode = self._mesh_active() and not force_exact

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Freeze Section with Fast GPU clipping on buried the fill, edge lines and hatch inside the frozen solid (both used the same tiny nudge off the cut plane, but Freeze's background is always a real boolean cut, never the GPU-clipped render the nudge direction assumed).
+
 ## 0.8.1 – 2026-10-30
 
 - Faster dragging on big models: the triangles are grouped along the plane normal, so an update no longer scans the whole mesh, the fill is computed without a slabs-by-edges table, and the panel waits less between drag updates.
