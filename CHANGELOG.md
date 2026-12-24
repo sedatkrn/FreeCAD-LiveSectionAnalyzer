@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Offset: "⌖ From Selection"** sets the offset from what is picked in the 3D view first: a vertex, a hole's or boss's round edge (its centre), or a face (planar: the midplane of its own extent; round: whichever of its rims lies furthest along the normal) - the same point rule the FreeCAD CAM WCS add-on uses. Picking two points or faces gives the midplane between them.
+
 ## 0.8.1 – 2026-10-30
 
 - Faster dragging on big models: the triangles are grouped along the plane normal, so an update no longer scans the whole mesh, the fill is computed without a slabs-by-edges table, and the panel waits less between drag updates.

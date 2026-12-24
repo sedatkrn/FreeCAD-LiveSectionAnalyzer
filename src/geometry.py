@@ -1,3 +1,76 @@
+def _is_round_shape(shape):
+    """Whether a face or edge is a hole's or a boss's: a cylinder/cone face (its wall), or
+    a circle/arc/ellipse edge (its rim). Same test as freecad-cam-wcs's _round()."""
+    if isinstance(shape, Part.Face):
+        return isinstance(shape.Surface, (Part.Cylinder, Part.Cone))
+    if getattr(shape, "Degenerated", False):
+        return False
+    try:
+        curve = shape.Curve
+    except Exception:
+        return False
+    return isinstance(curve, (Part.Circle, Part.ArcOfCircle, Part.Ellipse, Part.ArcOfEllipse))
+
+
+def _face_points(shape):
+    """Points covering the whole trimmed surface of shape (a Face), not just its
+    boundary: tessellated at a tolerance bound to a small fraction of its own size
+    (MESH_TOL_FINE_REL, floored at MESH_TOL_MIN - the same tunables the mesh-based
+    section already uses), so the sampling error shrinks with the feature regardless of
+    its scale, unlike a fixed point count, whose absolute error does not. A curved face
+    can reach its extremum in the interior (a spherical cap, a torus face, a B-spline),
+    away from every edge and vertex, which sampling only the boundary would miss
+    entirely. Falls back to the shape's own vertices if tessellation fails."""
+    diag = shape.BoundBox.DiagonalLength or 1.0
+    tol = max(diag * MESH_TOL_FINE_REL, MESH_TOL_MIN)
+    try:
+        points, _ = shape.tessellate(tol)
+        if points:
+            return points
+    except Exception:
+        pass
+    return [v.Point for v in shape.Vertexes]
+
+
+def anchor_position(shape, sub, plane_normal):
+    """The position along plane_normal (the direction Offset moves in) that shape stands
+    for, for the Offset "From Selection" pick. shape must already be in document (global)
+    coordinates, as Part.getShape(obj, subname, needSubElement=True) gives it for the
+    unresolved top-level selected object and its full subname (see panel.py's
+    pick_offset_point) - not obj.Shape.getElement(sub) and not Gui.Selection's own
+    SubObjects: neither applies the placement of any Link, App::Part or Assembly
+    container the selection sits in (confirmed empirically, not just by reading the
+    docs), so picking inside one would read a different frame than self.bbox, which is
+    itself built from every scene target's _global_shape. sub classifies shape (its
+    element name, the last segment of that subname, e.g. "Face3"):
+      - a vertex: its own position;
+      - a round edge (a hole's rim, a boss's base): its centre's position;
+      - a round face (a hole or boss): whichever of its round rims lies furthest along
+        plane_normal - e.g. a boss's far cap, or a hole's mouth;
+      - any other face (normally planar): the midpoint of its own extent along
+        plane_normal - its "midplane", the plane that bisects it along the offset
+        direction, same position regardless of how it is tilted to that direction. The
+        extent is sampled over the whole trimmed surface (tessellated, tolerance-bound),
+        not just its boundary: a curved face (a spherical cap, a torus face, a B-spline)
+        can reach its extremum in the interior, away from every edge and vertex.
+    Picking two anchors averages their two positions: the midplane between them. Same
+    point rule as freecad-cam-wcs's _point(), without a second reference face: this tool
+    has no separate orientation pick, only the one offset."""
+    if sub.startswith("Vertex"):
+        return App.Vector(shape.Point).dot(plane_normal)
+    if sub.startswith("Edge"):
+        return App.Vector(shape.Curve.Center).dot(plane_normal)
+    if not _is_round_shape(shape):
+        positions = [App.Vector(p).dot(plane_normal) for p in _face_points(shape)]
+        return (min(positions) + max(positions)) / 2
+    centre = App.Vector(shape.Surface.Center)
+    axis = App.Vector(shape.Surface.Axis).normalize()
+    rims = [App.Vector(e.Curve.Center) for e in shape.Edges if _is_round_shape(e)]
+    if not rims:
+        rims = [centre + axis * (App.Vector(v.Point) - centre).dot(axis) for v in shape.Vertexes]
+    return max(r.dot(plane_normal) for r in rims)
+
+
 class _GeometryMixin:
     """Section plane, GPU clip, boolean cut and the exact (OpenCascade) section and hatch."""
 

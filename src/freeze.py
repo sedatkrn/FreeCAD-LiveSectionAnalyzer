@@ -34,7 +34,7 @@ class _FreezeMixin:
             offset_val = self.offset_spin.value()
 
             tilt = self._tilt_text()
-            group_name = f"Frozen_Section_{plane_type}{tilt}_Offset_{offset_val:.1f}"
+            group_name = f"Frozen_Section_{plane_type}{tilt}_Offset_{offset_val:.3f}"
 
             # Delete old frozen group
             if self.frozen_group and doc.getObject(self.frozen_group.Name):
@@ -49,7 +49,7 @@ class _FreezeMixin:
                     pass
 
             self.frozen_group = doc.addObject("App::DocumentObjectGroup", group_name)
-            self.frozen_group.Label = f"Frozen Section ({plane_type}{tilt.replace('_', ' ')}, Offset: {offset_val:.1f} mm)"
+            self.frozen_group.Label = f"Frozen Section ({plane_type}{tilt.replace('_', ' ')}, Offset: {offset_val:.3f} mm)"
 
             copied_objects = []
 
@@ -136,7 +136,7 @@ class _FreezeMixin:
                 f"Section successfully frozen!\n"
                 f"Group name: {self.frozen_group.Label}\n"
                 f"Element count: {len(copied_objects)}\n"
-                f"Plane: {plane_type}, Offset: {offset_val:.1f} mm\n\n"
+                f"Plane: {plane_type}, Offset: {offset_val:.3f} mm\n\n"
                 f"📁 Contents:\n" +
                 "\n".join([f"  • {obj.Label}" for obj in copied_objects])
             )
